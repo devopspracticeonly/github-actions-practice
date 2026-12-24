@@ -1,0 +1,99 @@
+
+name: Python CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  # JOB 1: Code Validation
+  validation:
+    name: Code Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Validate Python Syntax
+        run: python -m py_compile app.py
+
+
+  # JOB 2: Unit Testing
+  testing:
+    name: Unit Testing
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Run Unit Tests
+        run: python -m unittest discover -s tests
+
+
+  # JOB 3: Build and Packaging
+  build:
+    name: Build Application
+    needs: [validation, testing]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Create Build Directory
+        run: mkdir -p dist
+
+      - name: Package Application
+        run: tar -czf dist/app.tar.gz app.py
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-package
+          path: dist/app.tar.gz
+
+
+  # JOB 4: Deployment and Verification
+  deploy:
+    name: Deploy Application
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Build Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: application-package
+
+      - name: Extract Application
+        run: tar -xzf app.tar.gz
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Deploy and Verify Application
+        run: python app.py
